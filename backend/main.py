@@ -2,7 +2,7 @@ import os
 import redis
 import json
 from fastapi.encoders import jsonable_encoder  # แปลง parcel เป็น dict
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import func, select
 from typing import Literal  # ใช้กำหนดว่ารับได้แค่ค่าที่ระบุ
@@ -49,7 +49,11 @@ def create_parcel(data: NewParcel):
 
 # ดูรายการ
 @app.get("/parcels")
-def list_parcels(status: str = "", page: int = 1, page_size: int = 10):
+def list_parcels(
+    status: str = "",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+):
     with Session() as db:
         query = select(Parcel)
         if status:
