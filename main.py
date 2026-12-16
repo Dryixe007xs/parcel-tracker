@@ -1,62 +1,65 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
-from status import can_change
+from pydantic import BaseModel, Field, ConfigDict
+from sqlalchemy import func, select
 
+from database import Parcel, Session
+from status import can_change
 
 app = FastAPI()
 
-@app.get("/check")
-def check(current: str, new: str):
-    return {"result": can_change(current, new)}
-
-parcels = []
+# แบบฟอร์มสร้างพัสดุ
 
 class NewParcel(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     tracking_number: str = Field(min_length=1)
     sender_name: str = Field(min_length=1)
     receiver_name: str = Field(min_length=1)
     destination: str = Field(min_length=1)
 
+# หาพัสดุจาก id
+def find_parcel(db, parcel_id: int):
+    parcel = db.get(Parcel, parcel_id)
+    if parcel is None:
+        raise HTTPException(404, "ไม่พบพัสดุ")
+    return parcel
+
+# สร้างพัสดุ
 @app.post("/parcels")
 def create_parcel(data: NewParcel):
-    for p in parcels:
-        if p["tracking_number"] == data.tracking_number:
+    with Session() as db:
+        same = db.scalar(select(Parcel).where(Parcel.tracking_number == data.tracking_number))
+        if same:
             raise HTTPException(409, "tracking number ซ้ำ")
-    parcel = data.model_dump()
-    parcel["id"] = len(parcels) + 1
-    parcel["status"] = "PENDING"
-    parcels.append(parcel)
-    return parcel
+        parcel = Parcel(**data.model_dump())
+        db.add(parcel)
+        db.commit()
+        return parcel
 
+# ดูรายการ
 @app.get("/parcels")
 def list_parcels(status: str = "", page: int = 1, page_size: int = 10):
-    result = parcels
+    with Session() as db:
+        query = select(Parcel)
+        if status:
+            query = query.where(Parcel.status == status)
+        total = db.scalar(select(func.count()).select_from(query.subquery()))
+        start = (page - 1) * page_size
+        items = db.scalars(query.order_by(Parcel.id).offset(start).limit(page_size)).all()
+        return {"items": items, "total": total, "page": page}
 
-    # กรอง: ถ้าระบุสถานะมา เอาเฉพาะที่ตรง
-    if status:
-        result = [p for p in result if p["status"] == status]
-
-    # แบ่งหน้า
-    start = (page - 1) * page_size
-    end = start + page_size
-
-    return {"items": result[start:end], "total": len(result), "page": page}
-
-# หาพัสดุจากเลข id
-def find_parcel(parcel_id: int):
-    for p in parcels:
-        if p["id"] == parcel_id:
-            return p
-    raise HTTPException(404, "ไม่พบพัสดุ")
-
+# ดูรายตัว
 @app.get("/parcels/{parcel_id}")
 def get_parcel(parcel_id: int):
-    return find_parcel(parcel_id)
+    with Session() as db:
+        return find_parcel(db, parcel_id)
 
+# เปลี่ยนสถานะ
 @app.patch("/parcels/{parcel_id}/status")
 def update_status(parcel_id: int, new: str):
-    parcel = find_parcel(parcel_id)
-    if not can_change(parcel["status"], new):
-        raise HTTPException(409, "เปลี่ยนสถานะแบบนี้ไม่ได้")
-    parcel["status"] = new
-    return parcel
+    with Session() as db:
+        parcel = find_parcel(db, parcel_id)
+        if not can_change(parcel.status, new):
+            raise HTTPException(409, "เปลี่ยนสถานะแบบนี้ไม่ได้")
+        parcel.status = new
+        db.commit()
+        return parcel
