@@ -1,21 +1,21 @@
 from status import can_change
 
-# ทดสอบไปทีละขั่นได้
+# ทดสอบสถานะไปทีละขั่นได้
 def test_continue():
     result = can_change("PENDING", "PACKED")
     assert result == True
 
-# ทดสอบห้ามข้ามขั้น
+# ทดสอบห้ามข้ามขั้นสถานะ
 def test_skip():
     result = can_change("PENDING", "SHIPPED")
     assert result == False
 
-# ทดสอบห้ามย้อน
+# ทดสอบห้ามย้อนสถานะ
 def test_reverse():
     result = can_change("DELIVERED", "SHIPPED")
     assert result == False
 
-# ทดสอบ ยกเลิกได้แค่สถานะ pending หรือ packed
+# ทดสอบยกเลิกได้แค่สถานะ pending หรือ packed
 def test_cancel():
     result = can_change("PENDING", "CANCELLED")
     assert result == True
