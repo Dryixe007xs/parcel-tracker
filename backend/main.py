@@ -5,6 +5,7 @@ from fastapi.encoders import jsonable_encoder  # แปลง parcel เป็�
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import func, select
+from typing import Literal  # ใช้กำหนดว่ารับได้แค่ค่าที่ระบุ
 
 from database import Parcel, Session
 from status import can_change
@@ -24,6 +25,9 @@ class NewParcel(BaseModel):
     receiver_name: str = Field(min_length=1)
     destination: str = Field(min_length=1)
 
+class StatusUpdate(BaseModel):
+    status: Literal["PENDING", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED"]
+    
 # หาพัสดุจาก id
 def find_parcel(db, parcel_id: int):
     parcel = db.get(Parcel, parcel_id)
@@ -71,12 +75,12 @@ def get_parcel(parcel_id: int):
 
 # เปลี่ยนสถานะ
 @app.patch("/parcels/{parcel_id}/status")
-def update_status(parcel_id: int, new: str):
+def update_status(parcel_id: int, data: StatusUpdate):
     with Session() as db:
         parcel = find_parcel(db, parcel_id)
-        if not can_change(parcel.status, new):
+        if not can_change(parcel.status, data.status):
             raise HTTPException(409, "เปลี่ยนสถานะแบบนี้ไม่ได้")
-        parcel.status = new
+        parcel.status = data.status
         db.commit()
         cache.delete(f"parcel:{parcel_id}")  # ลบของเก่าหลังบันทึกแล้ว
         return parcel
