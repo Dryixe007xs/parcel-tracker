@@ -1,3 +1,7 @@
+import os
+import redis
+import json
+from fastapi.encoders import jsonable_encoder  # แปลง parcel เป็น dict
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import func, select
@@ -7,8 +11,12 @@ from status import can_change
 
 app = FastAPI()
 
-# แบบฟอร์มสร้างพัสดุ
+cache = redis.Redis.from_url(
+    os.getenv("REDIS_URL", "redis://localhost:6379"),
+    decode_responses=True,  # ให้อ่านออกมาเป็นข้อความ ไม่ใช่ bytes
+)
 
+# แบบฟอร์มสร้างพัสดุ
 class NewParcel(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     tracking_number: str = Field(min_length=1)
@@ -50,8 +58,16 @@ def list_parcels(status: str = "", page: int = 1, page_size: int = 10):
 # ดูรายตัว
 @app.get("/parcels/{parcel_id}")
 def get_parcel(parcel_id: int):
+    key = f"parcel:{parcel_id}"
+
+    saved = cache.get(key)
+    if saved:
+        return json.loads(saved)
+
     with Session() as db:
-        return find_parcel(db, parcel_id)
+        data = jsonable_encoder(find_parcel(db, parcel_id))
+        cache.set(key, json.dumps(data), ex=60)
+        return data
 
 # เปลี่ยนสถานะ
 @app.patch("/parcels/{parcel_id}/status")
@@ -62,4 +78,5 @@ def update_status(parcel_id: int, new: str):
             raise HTTPException(409, "เปลี่ยนสถานะแบบนี้ไม่ได้")
         parcel.status = new
         db.commit()
+        cache.delete(f"parcel:{parcel_id}")  # ลบของเก่าหลังบันทึกแล้ว
         return parcel
