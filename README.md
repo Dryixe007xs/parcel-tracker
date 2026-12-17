@@ -10,6 +10,14 @@
 - Cache: Redis 7 (cache ของ `GET /parcels/:id`, TTL 60 วินาที)
 - Docker Compose
 
+## ความสามารถของหน้าเว็บ
+
+- ตารางรายการพัสดุ แบ่งหน้าละ 5 รายการ
+- ค้นหาด้วยเลขพัสดุ และกรองตามสถานะ
+- เพิ่มพัสดุผ่านฟอร์มแบบ popup
+- เปลี่ยนสถานะและลบพัสดุ
+- แสดงสถานะกำลังโหลด และข้อความสำเร็จ / ผิดพลาด
+
 ## วิธีรัน
 
 1. ติดตั้ง Docker Desktop และเปิดโปรแกรมให้พร้อมใช้งาน
@@ -60,6 +68,7 @@ PENDING -> PACKED -> SHIPPED -> DELIVERED
 | Method | Path | หน้าที่ |
 |---|---|---|
 | POST | `/parcels` | สร้างพัสดุ (tracking number ซ้ำได้ `409`) |
-| GET | `/parcels` | รายการพัสดุ รองรับ `page`, `page_size`, `status` |
+| GET | `/parcels` | รายการพัสดุ รองรับ `page`, `page_size`, `status`, `tracking` (ค้นหาบางส่วนของเลขพัสดุ) |
 | GET | `/parcels/{id}` | ดูพัสดุตาม id (มี cache ด้วย Redis) |
 | PATCH | `/parcels/{id}/status` | เปลี่ยนสถานะ ส่ง body เป็น `{"status": "PACKED"}` |
+| DELETE | `/parcels/{id}` | ลบพัสดุ (ไม่พบได้ `404`) |
