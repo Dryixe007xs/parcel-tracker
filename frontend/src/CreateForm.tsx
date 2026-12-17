@@ -7,6 +7,14 @@ const EMPTY = {
   destination: "",
 };
 
+// ป้ายภาษาไทยของแต่ละช่อง
+const LABELS: Record<string, string> = {
+  tracking_number: "เลขพัสดุ",
+  sender_name: "ชื่อผู้ส่ง",
+  receiver_name: "ชื่อผู้รับ",
+  destination: "ปลายทาง",
+};
+
 type Props = {
   onCreated: () => void;
   onError: (message: string) => void;
@@ -48,7 +56,7 @@ export default function CreateForm({ onCreated, onError }: Props) {
       {Object.keys(EMPTY).map((key) => (
         <input
           key={key}
-          placeholder={key}
+          placeholder={LABELS[key]}
           required
           value={form[key as keyof typeof EMPTY]}
           onChange={(e) => setForm({ ...form, [key]: e.target.value })}
