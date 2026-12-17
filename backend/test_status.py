@@ -1,10 +1,12 @@
 from status import can_change
 
-# ทดสอบสถานะไปทีละขั่นได้
+# ทดสอบสถานะไปทีละขั้นได้
 def test_continue():
     result = can_change("PENDING", "PACKED")
     assert result == True
     result = can_change("SHIPPED", "DELIVERED")
+    assert result == True
+    result = can_change("PACKED", "SHIPPED")
     assert result == True
 
 # ทดสอบห้ามข้ามขั้นสถานะ
@@ -39,4 +41,3 @@ def test_final():
     assert result == False
     result = can_change("CANCELLED", "DELIVERED")
     assert result == False
-
