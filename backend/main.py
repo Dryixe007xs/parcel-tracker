@@ -88,3 +88,13 @@ def update_status(parcel_id: int, data: StatusUpdate):
         db.commit()
         cache.delete(f"parcel:{parcel_id}")  # ลบของเก่าหลังบันทึกแล้ว
         return parcel
+
+# ลบพัสดุ
+@app.delete("/parcels/{parcel_id}")
+def delete_parcel(parcel_id: int):
+    with Session() as db:
+        parcel = find_parcel(db, parcel_id)
+        db.delete(parcel)
+        db.commit()
+        cache.delete(f"parcel:{parcel_id}")  # ลบของเก่าหลังลบแล้ว
+        return {"message": "ลบพัสดุเรียบร้อยแล้ว"}
