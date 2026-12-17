@@ -4,9 +4,12 @@ import CreateForm from "./CreateForm";
 type Parcel = {
   id: number;
   tracking_number: string;
+  sender_name: string;
   receiver_name: string;
   destination: string;
   status: string;
+  created_at: string;
+  updated_at: string;
 };
 
 // สถานะนี้ ไปต่อเป็นอะไรได้บ้าง
@@ -17,6 +20,11 @@ const NEXT: Record<string, string[]> = {
   DELIVERED: [],
   CANCELLED: [],
 };
+
+// backend ส่งเวลาแบบ UTC แต่ไม่มี Z ต่อท้าย ต้องเติมเอง ไม่งั้นเวลาจะคลาด 7 ชั่วโมง
+function formatDate(value: string) {
+  return new Date(value + "Z").toLocaleString("th-TH");
+}
 
 export default function App() {
   const [parcels, setParcels] = useState<Parcel[]>([]);
@@ -62,6 +70,20 @@ export default function App() {
     }
   }
 
+  async function deleteParcel(id: number) {
+    if (!window.confirm("ต้องการลบพัสดุนี้ใช่หรือไม่?")) return;
+    try {
+      const res = await fetch(`/api/parcels/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      setMessage(res.ok ? "ลบพัสดุสำเร็จ" : data.detail);
+      // ถ้าลบอันสุดท้ายของหน้า (และไม่ใช่หน้า 1) ให้ถอยไปหน้าก่อนหน้า
+      if (res.ok && parcels.length === 1 && page > 1) setPage(page - 1);
+      else load();
+    } catch {
+      setMessage("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
+    }
+  }
+
   return (
     <div>
       <h1>Parcel Tracker</h1>
@@ -94,25 +116,35 @@ export default function App() {
         <thead>
           <tr>
             <th>Tracking</th>
+            <th>ผู้ส่ง</th>
             <th>ผู้รับ</th>
             <th>ปลายทาง</th>
             <th>สถานะ</th>
+            <th>สร้างเมื่อ</th>
+            <th>อัปเดตล่าสุด</th>
             <th>เปลี่ยนเป็น</th>
+            <th>ลบ</th>
           </tr>
         </thead>
         <tbody>
           {parcels.map((p) => (
             <tr key={p.id}>
               <td>{p.tracking_number}</td>
+              <td>{p.sender_name}</td>
               <td>{p.receiver_name}</td>
               <td>{p.destination}</td>
               <td>{p.status}</td>
+              <td>{formatDate(p.created_at)}</td>
+              <td>{formatDate(p.updated_at)}</td>
               <td>
                 {NEXT[p.status].map((s) => (
                   <button key={s} onClick={() => changeStatus(p.id, s)}>
                     {s}
                   </button>
                 ))}
+              </td>
+              <td>
+                <button onClick={() => deleteParcel(p.id)}>ลบ</button>
               </td>
             </tr>
           ))}
