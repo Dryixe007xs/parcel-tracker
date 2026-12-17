@@ -60,7 +60,7 @@ def list_parcels(
             query = query.where(Parcel.status == status)
         total = db.scalar(select(func.count()).select_from(query.subquery()))
         start = (page - 1) * page_size
-        items = db.scalars(query.order_by(Parcel.id).offset(start).limit(page_size)).all()
+        items = db.scalars(query.order_by(Parcel.id.desc()).offset(start).limit(page_size)).all()
         return {"items": items, "total": total, "page": page}
 
 # ดูรายตัว
