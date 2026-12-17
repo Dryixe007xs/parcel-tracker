@@ -12,6 +12,15 @@ services:
       interval: 3s
       retries: 10
 
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    environment:
+      API_URL: http://backend:8000
+    depends_on:
+      - backend
+
   redis:
     image: redis:7
     ports:
