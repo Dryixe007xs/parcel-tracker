@@ -2,18 +2,34 @@ services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: parcel
-      POSTGRES_PASSWORD: parcel
-      POSTGRES_DB: parcel
+      POSTGRES_USER: ${POSTGRES_USER:-parcel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-parcel}
+      POSTGRES_DB: ${POSTGRES_DB:-parcel}
     ports:
       - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      retries: 10
+
   redis:
     image: redis:7
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 10
 
-volumes:
-  pgdata:
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-parcel}:${POSTGRES_PASSWORD:-parcel}@db:5432/${POSTGRES_DB:-parcel}
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
